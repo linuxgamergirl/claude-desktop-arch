@@ -46,7 +46,7 @@ if [ "$KERNEL" != linux ]; then
     preset=$prof/airootfs/etc/mkinitcpio.d
     mv "$preset/linux.preset" "$preset/$KERNEL.preset"
 fi
-grep -vE '^\s*(#|$)' "$here/packages.extra" >> "$prof/packages.x86_64"
+sed -e 's/\s*#.*//' -e '/^\s*$/d' "$here/packages.extra" >> "$prof/packages.x86_64"
 
 # --- Live user, greeter autologin, installer ------------------------------
 root=$prof/airootfs
