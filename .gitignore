@@ -4,3 +4,5 @@ src/
 pkg/
 work/
 out/
+archiso-profile/work/
+archiso-profile/out/

@@ -1,0 +1,10 @@
+# Appended to the releng package list by build-iso.sh. One package per line.
+# The kernel package is added by the script from $KERNEL.
+archinstall
+git
+networkmanager
+# KineticWE (from your repo)
+kineticwe
+kineticwe-noctalia
+xdg-desktop-portal-kwe
+kineticwe-greeter
