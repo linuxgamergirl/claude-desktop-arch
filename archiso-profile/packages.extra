@@ -1,10 +1,67 @@
 # Appended to the releng package list by build-iso.sh. One package per line.
 # The kernel package is added by the script from $KERNEL.
+
+## Base / installer / boot
 archinstall
 git
 networkmanager
-# KineticWE (from your repo)
+grub
+efibootmgr
+os-prober
+calamares            # AUR only: build it with kineticwe-repo/build-extra.sh
+greetd
+
+## KineticWE (from your repo)
 kineticwe
 kineticwe-noctalia
 xdg-desktop-portal-kwe
 kineticwe-greeter
+
+## Graphics: AMD / Intel (open drivers)
+mesa
+lib32-mesa
+vulkan-radeon
+lib32-vulkan-radeon
+vulkan-intel
+lib32-vulkan-intel
+vulkan-icd-loader
+lib32-vulkan-icd-loader
+# NVIDIA instead: with linux-cachyos use the prebuilt module and utils.
+# Verify the exact names in the CachyOS repo before uncommenting.
+#linux-cachyos-nvidia-open
+#nvidia-utils
+#lib32-nvidia-utils
+
+## Audio
+pipewire
+pipewire-pulse
+pipewire-alsa
+pipewire-jack
+lib32-pipewire
+wireplumber
+
+## Gaming
+steam
+lutris
+gamemode
+lib32-gamemode
+mangohud
+lib32-mangohud
+gamescope
+goverlay
+wine
+wine-mono
+wine-gecko
+winetricks
+scx-scheds
+
+## Apps
+firefox
+discord
+obs-studio
+vlc
+fastfetch
+htop
+ttf-liberation
+noto-fonts
+noto-fonts-emoji

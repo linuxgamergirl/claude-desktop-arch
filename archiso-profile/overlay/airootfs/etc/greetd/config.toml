@@ -1,0 +1,12 @@
+# LIVE ISO ONLY. The installer's post-install script replaces this on the
+# installed system with a plain greeter config (no autologin).
+[terminal]
+vt = 1
+
+[default_session]
+command = "/usr/bin/noctalia-greeter-session"
+user = "greeter"
+
+[initial_session]
+command = "start-kineticwe"
+user = "liveuser"

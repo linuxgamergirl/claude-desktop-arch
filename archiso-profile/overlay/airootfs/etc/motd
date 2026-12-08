@@ -1,1 +1,1 @@
-Live ISO. Install with `archinstall`. Start the desktop with `start-kineticwe`.
+Live ISO. The installer ("Install System") should open on its own; if not, run: sudo calamares

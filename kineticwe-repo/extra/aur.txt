@@ -1,0 +1,2 @@
+# One AUR package name per line; built in a clean chroot and added to your repo.
+calamares

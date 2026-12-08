@@ -25,3 +25,18 @@ an Arch system. Expect to debug the first build.
 - The greeter is installed but not enabled; KineticWE's `kineticwe-setup-greeter`
   is interactive. The live session starts on a TTY: run `start-kineticwe`.
 - Test in a VM (UEFI and BIOS) before anything else.
+
+## Greeter and installer (added later, all untested)
+- Live ISO: greetd autologs `liveuser` into KineticWE, which should autostart
+  Calamares (`overlay/airootfs/home/liveuser/.config/autostart`). I don't know
+  if KineticWE honours XDG autostart; if not, launch it from the app drawer or
+  run `sudo calamares`.
+- Installed system: `usr/local/bin/mydistro-postinstall.sh` (run by Calamares)
+  writes a plain greetd config, enables `greetd` and NetworkManager, removes
+  the live user and restores a normal initramfs preset.
+- Calamares is AUR-only on Arch. `kineticwe-repo/build-extra.sh` builds it into
+  your repo (see `kineticwe-repo/extra/aur.txt`), along with any PKGBUILDs you
+  drop in `kineticwe-repo/extra/<name>/`.
+- The Calamares branding uses a placeholder logo and slideshow; replace them.
+- Calamares config details (squashfs path, kernel copy, grub) are from memory.
+  Expect to iterate on it in a VM.
