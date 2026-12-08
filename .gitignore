@@ -2,3 +2,5 @@
 *.deb
 src/
 pkg/
+work/
+out/
