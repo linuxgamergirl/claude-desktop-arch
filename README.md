@@ -48,6 +48,17 @@ because each stage feeds the next.
    KineticWE, Calamares launching, a full install, and the installed system
    booting to the Noctalia greeter.
 
+## CI (optional)
+`.github/workflows/build-repo.yml` builds KineticWE (and the keyring, once its
+key files are committed) in an Arch container on GitHub Actions, signs it and
+uploads the repo as an artifact, optionally deploying it to GitHub Pages.
+Set secrets `GPG_PRIVATE_KEY` (armored, no passphrase) and `GPG_KEY_ID`; see the
+header of the workflow for the optional variables. It rechecks every 12 hours
+and rebuilds only when `qt6-base` or the KineticWE ref changed. It does not
+build AUR/extra packages (those need a manual PKGBUILD review) or use CachyOS's
+optimised builds, and it has not been run: the build may exceed GitHub's
+6-hour limit, in which case use a self-hosted runner.
+
 ## Ongoing maintenance
 - Rebuild the repo whenever CachyOS/Arch ships a new `qt6-base`: KineticWE
   pins the exact Qt version, and users otherwise get "breaks dependency" errors.

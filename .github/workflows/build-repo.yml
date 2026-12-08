@@ -1,0 +1,133 @@
+name: Build pacman repo
+
+# Builds KineticWE from source and publishes a signed pacman repo.
+# Required repository secrets:  GPG_PRIVATE_KEY (armored, no passphrase), GPG_KEY_ID
+# Optional repository variables:
+#   REPO_NAME       pacman repo name              (default: mydistro)
+#   KWE_REF         upstream KineticWE git ref    (default: master)
+#   BUILD_IMAGE     container image               (default: archlinux:base-devel)
+#   PUBLISH_PAGES   "true" to deploy to GitHub Pages (enable Pages -> "GitHub Actions" first)
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */12 * * *'   # rebuilds only if qt6-base changed (see cache step)
+  push:
+    branches: [claude/custom-arch-from-cachyos-lmgr6l]
+    paths: ['kineticwe-repo/**', 'mydistro-keyring/**', '.github/workflows/build-repo.yml']
+
+concurrency:
+  group: build-repo
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350          # GitHub's hard limit is 360; KWin is a big build
+    outputs:
+      built: ${{ steps.flag.outputs.built }}
+    container:
+      image: ${{ vars.BUILD_IMAGE || 'archlinux:base-devel' }}
+    env:
+      REPO_NAME: ${{ vars.REPO_NAME || 'mydistro' }}
+      KWE_REF: ${{ vars.KWE_REF || 'master' }}
+    steps:
+      - name: Install tools
+        run: |
+          pacman -Syu --noconfirm --needed git gnupg pacman-contrib sudo
+          useradd -m builder
+          echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
+
+      - uses: actions/checkout@v4
+
+      - name: Check whether a rebuild is needed
+        id: need
+        run: |
+          qt=$(pacman -Si qt6-base | awk '/^Version/{print $3}')
+          ref=$(git ls-remote https://gitlab.com/theblackdon/kineticwe.git "$KWE_REF" | cut -f1 | head -n1)
+          echo "key=built-${qt}-${ref:-$KWE_REF}" >> "$GITHUB_OUTPUT"
+          echo "qt6-base $qt, KineticWE ${ref:-$KWE_REF}"
+
+      - name: Skip if this Qt + KineticWE combination was already built
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: .built-marker
+          key: ${{ steps.need.outputs.key }}
+
+      - name: Build KineticWE (all four packages)
+        if: steps.cache.outputs.cache-hit != 'true' || github.event_name == 'workflow_dispatch'
+        run: |
+          install -d -o builder /build
+          sudo -u builder git clone https://gitlab.com/theblackdon/kineticwe.git /build/kineticwe
+          sudo -u builder git -C /build/kineticwe checkout "$KWE_REF"
+          # KWE_ABI_PIN=1 pins the exact qt6-base version into the packages.
+          sudo -u builder env KWE_ABI_PIN=1 bash -c \
+            'cd /build/kineticwe && makepkg --syncdeps --noconfirm --needed --nocheck'
+
+      - name: Build keyring package (only if you generated the key files)
+        if: steps.cache.outputs.cache-hit != 'true' || github.event_name == 'workflow_dispatch'
+        run: |
+          if ls mydistro-keyring/*.gpg >/dev/null 2>&1; then
+              cp -r mydistro-keyring /build/keyring && chown -R builder /build/keyring
+              sudo -u builder bash -c 'cd /build/keyring && makepkg --noconfirm'
+          else
+              echo "no mydistro-keyring/*.gpg yet; skipping (run make-keyring.sh and commit the public key files)"
+          fi
+
+      - name: Sign packages and create the repo database
+        if: steps.cache.outputs.cache-hit != 'true' || github.event_name == 'workflow_dispatch'
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}
+        run: |
+          [ -n "$GPG_PRIVATE_KEY" ] && [ -n "$GPG_KEY_ID" ] || { echo "GPG_PRIVATE_KEY / GPG_KEY_ID secrets are not set" >&2; exit 1; }
+          export GNUPGHOME=$(mktemp -d)
+          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
+          out=repo/$REPO_NAME/x86_64
+          mkdir -p "$out"
+          cp /build/kineticwe/*.pkg.tar.zst "$out"/
+          cp /build/keyring/*.pkg.tar.zst "$out"/ 2>/dev/null || true
+          for p in "$out"/*.pkg.tar.zst; do gpg --batch --detach-sign --local-user "$GPG_KEY_ID" "$p"; done
+          repo-add --sign --key "$GPG_KEY_ID" "$out/$REPO_NAME.db.tar.zst" "$out"/*.pkg.tar.zst
+          # Pages cannot serve symlinks; replace repo-add's with real copies.
+          for f in "$out"/$REPO_NAME.db "$out"/$REPO_NAME.files; do
+              cp --remove-destination "$(readlink -f "$f")" "$f"
+          done
+          for f in "$out"/$REPO_NAME.db.sig "$out"/$REPO_NAME.files.sig; do
+              [ -L "$f" ] && cp --remove-destination "$(readlink -f "$f")" "$f"
+          done
+          touch .built-marker
+          rm -rf "$GNUPGHOME"
+
+      - name: Record whether a new repo was built
+        id: flag
+        run: |
+          if [ -e .built-marker ]; then echo "built=true" >> "$GITHUB_OUTPUT"; else echo "built=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Upload repo as an artifact
+        if: steps.cache.outputs.cache-hit != 'true' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pacman-repo
+          path: repo/
+          retention-days: 14
+
+      - name: Package for GitHub Pages
+        if: vars.PUBLISH_PAGES == 'true' && (steps.cache.outputs.cache-hit != 'true' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: repo/
+
+  deploy:
+    needs: build
+    if: vars.PUBLISH_PAGES == 'true' && needs.build.outputs.built == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
